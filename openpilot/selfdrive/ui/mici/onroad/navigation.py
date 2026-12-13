@@ -5,6 +5,7 @@ import raylib_nb as rl
 from msgq.visionipc import VisionIpcClient
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.common.constants import CV
+from openpilot.selfdrive.ui.bp.onroad.nav_lane_hint import LaneHintBanner  # BluePilot: lane suggestion
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
 from openpilot.selfdrive.navigation.renderer import EGO, ROUTE_INTENSITY, SIZE
 from openpilot.selfdrive.ui.onroad.cameraview import CONNECTION_RETRY_INTERVAL
@@ -42,6 +43,7 @@ class NavigationPanel(Widget):
     self._eta_label = UnifiedLabel('', 34, FontWeight.BOLD, rl.WHITE, scroll=True)
     self._accent = rl.Color(155, 230, 185, 255)
     self._muted = rl.Color(162, 175, 185, 255)
+    self._bp_lane_hint = LaneHintBanner()  # BluePilot
 
   def _update_state(self):
     if not self._client.is_connected():
@@ -110,6 +112,7 @@ class NavigationPanel(Widget):
       rl.draw_texture_pro(self._texture, source, target, rl.Vector2(0, 0), 0, rl.WHITE)
     else:
       self._draw_status(map_rect)
+    self._bp_lane_hint.render(map_rect, instruction if self.routing else None)  # BluePilot
     if self.routing:
       seconds = max(0, instruction.timeRemaining)
       remaining = max(0, instruction.distanceRemaining)
