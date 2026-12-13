@@ -88,9 +88,23 @@ class LaneHintBanner:
 
   def __init__(self):
     self._hint = LaneHint()
+    self._failed = False
 
   def render(self, rect, instruction) -> None:
-    """instruction: the current navInstruction, or None while there is no route."""
+    """instruction: the current navInstruction, or None while there is no route. Never raises: a hint must not
+    take the onroad UI down."""
+    try:
+      self._render(rect, instruction)
+    except Exception:
+      if not self._failed:
+        self._failed = True
+        try:
+          from openpilot.common.swaglog import cloudlog
+          cloudlog.exception("nav_lane_hint: render failed")
+        except Exception:
+          pass
+
+  def _render(self, rect, instruction) -> None:
     import raylib_nb as rl
     from openpilot.selfdrive.ui.ui_state import ui_state
     from openpilot.system.ui.lib.application import FontWeight, TextAlignment
