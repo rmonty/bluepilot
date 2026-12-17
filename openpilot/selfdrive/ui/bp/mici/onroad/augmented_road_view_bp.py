@@ -15,8 +15,11 @@ from openpilot.selfdrive.ui.bp.onroad.driver_state_bp import DriverStateRenderer
 from openpilot.selfdrive.ui.bp.lib.dm_icon_style import DMIconStyle
 from openpilot.selfdrive.ui.bp.mici.onroad.complication import MiciComplication, ComplicationType, FONT_SIZE as COMPLICATION_FONT_SIZE
 from openpilot.selfdrive.ui.bp.onroad.egpu_badge_bp import EgpuBadgeBP, MICI_SCALE as EGPU_BADGE_SCALE
+from openpilot.selfdrive.ui.bp.mici.onroad.egpu_watts_icon import EgpuWattsIcon
+from openpilot.selfdrive.ui.bp.mici.onroad.alert_renderer_bp import MiciAlertRendererBP
 from openpilot.selfdrive.ui.bp.mici.onroad.confidence_ball_bp import ConfidenceBallMiciBP
 from openpilot.selfdrive.ui.bp.mici.onroad.long_indicator_bp import LongIndicatorBP
+from openpilot.selfdrive.ui.bp.mici.onroad.battery_temp_icon import BatteryTempIcon
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.bp.lib.ui_debug_logger import bp_ui_log
 # BluePilot: swipe-down shortcut to lateral debug screen
@@ -118,9 +121,14 @@ class MiciAugmentedRoadViewBP(MiciCameraViewBP, AugmentedRoadView, BlindspotRend
     # BluePilot: Add lead car complication widget
     self._complication = MiciComplication()
     self._long_indicator = LongIndicatorBP()
+    # BluePilot: HV battery temperature icon on the left edge, under the scaled long indicator
+    self._battery_temp_icon = BatteryTempIcon(0.8)
 
-    # BluePilot: external GPU badge (chestnut, JetLink), right side above the torque bar (BPEgpuBadge)
+    # BluePilot: external GPU state (chestnut, JetLink) in the style BPEgpuBadgeStyle picks: the badge, right side
+    # above the torque bar, or the eGPU icon, upper right above the complication (alert text steps around it)
     self._egpu_badge = EgpuBadgeBP(EGPU_BADGE_SCALE)
+    self._egpu_icon = EgpuWattsIcon()
+    self._alert_renderer = MiciAlertRendererBP()
 
     self._model_renderer = ModelRendererBP()
     self._lat_debug: LateralDebugMici | None = None
@@ -159,12 +167,15 @@ class MiciAugmentedRoadViewBP(MiciCameraViewBP, AugmentedRoadView, BlindspotRend
     self._hide_onroad_border = self._bp_params.get_bool("BPHideOnroadBorder")
     self._show_confidence_ball = self._read_show_confidence_ball()
 
-  def _render_egpu_badge(self) -> None:
-    """The external GPU badge at the road view's right edge, clear of the torque bar and the lower-right display."""
-    self._hud_renderer.egpu_badge_shown = self._egpu_badge.update() is not None
-    if not self._hud_renderer.egpu_badge_shown:
-      return
-    self._egpu_badge.draw(*egpu_badge_corner(self._content_rect, self._complication._render_type != ComplicationType.off))
+  def _render_egpu_icon(self) -> None:
+    """The external GPU badge at the right edge, clear of the torque bar and the lower-right display, or the eGPU
+    icon, upper right, with alert text stepping around it: each draws only in its own style."""
+    badge = self._egpu_badge.update() is not None
+    if badge:
+      self._egpu_badge.draw(*egpu_badge_corner(self._content_rect, self._complication._render_type != ComplicationType.off))
+    self._egpu_icon.render(self._content_rect)
+    self._hud_renderer.egpu_badge_shown = badge or self._egpu_icon.shown
+    self._alert_renderer.set_reserved_right(self._egpu_icon.reserved_right())  # ty: ignore[missing-attribute]
 
   def _render_dashboard(self) -> None:
     """The Dashboard theme across the whole screen (no side panel), under alerts, the blind-spot edges, the border
@@ -282,8 +293,8 @@ class MiciAugmentedRoadViewBP(MiciCameraViewBP, AugmentedRoadView, BlindspotRend
     if _scene is not None and not _rad_racer:
       _scene.hero_y_scale = 0.90
       _scene.draw_foreground(self._content_rect, self._bp_hide_camera_view)
-    # BluePilot: the external GPU badge, under alerts; while shown it stands in for the HUD's chestnut icon
-    self._render_egpu_badge()
+    # BluePilot: the eGPU icon, under alerts; while shown it stands in for the HUD's chestnut icon
+    self._render_egpu_icon()
     self._alert_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
 
@@ -301,6 +312,8 @@ class MiciAugmentedRoadViewBP(MiciCameraViewBP, AugmentedRoadView, BlindspotRend
 
     # BluePilot: Lead car complication widget
     self._complication.render(self._content_rect)
+    self._battery_temp_icon.set_hud_busy(self._hud_renderer.drawing_top_icons())
+    self._battery_temp_icon.render(self._content_rect)
 
     if show_navigation:  # upstream: the navigation panel takes the confidence ball's place
       self._navigation.render(rl.Rectangle(self._content_rect.x + self._content_rect.width, self.rect.y, PANEL_WIDTH, self.rect.height))

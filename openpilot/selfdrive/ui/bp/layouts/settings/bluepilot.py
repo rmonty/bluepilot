@@ -36,7 +36,8 @@ from openpilot.bluepilot.selfdrive.car.ford_lateral_support import OFFROAD_ONLY_
 from openpilot.selfdrive.ui.bp.lib.model_path_color_bp import PARAM_KEY as MODEL_PATH_COLOR_PARAM, model_path_color_label
 from openpilot.selfdrive.ui.bp.widgets.model_path_color_dialog_bp import ModelPathColorDialogBP
 from openpilot.selfdrive.ui.bp.lib.blendful import blendful_running
-from openpilot.selfdrive.ui.bp.lib.vehicle_support import (battery_supported, blinker_hold_supported, cluster_display_supported, power_flow_supported,
+from openpilot.selfdrive.ui.bp.lib.vehicle_support import (battery_supported, blinker_hold_supported, cabin_brightness_supported,
+                                                            cluster_display_supported, dc_charge_supported, power_flow_supported,
                                                             regen_supported)
 from openpilot.selfdrive.ui.bp.onroad.augmented_road_view_bp import GaugeStyle
 from openpilot.selfdrive.ui.bp.onroad.rendered_world import DRIVING_SCENE_RENDERED, DRIVING_SCENES_DRAWN, migrate_scenic_scene
@@ -118,6 +119,7 @@ class BluePilotLayout(Widget):
       ("BPLaneChangeOnTap", self._lane_change_on_tap),
       ("FordPrefSteerAngleCurvature", self._steer_angle_curvature),
       ("BPCarGps", self._car_gps),
+      ("BPCabinBrightness", self._cabin_brightness),
       ("BPDisableLaneLineStatusColor", self._disable_lane_line_status_color),
       ("BPHideCameraView", self._hide_camera_view),
       ("BPParkSensors", self._park_sensors),
@@ -133,8 +135,10 @@ class BluePilotLayout(Widget):
       ("ShowBrakeStatus", self._show_brake_status),
       ("BPHideOnroadBorder", self._hide_onroad_border),
       ("BPShowConfidenceBall", self._show_confidence_ball),
+      ("BPShowBatteryTemp", self._show_battery_temp),
       ("BPShowMadsBeam", self._show_mads_beam),
       ("BPAnimateSteeringWheel", self._animate_steering_wheel),
+      ("BPShowWheelHand", self._show_wheel_hand),
       ("BPUseCustomSounds", self._use_custom_sounds),
       ("FordPrefShowRadarLeadOverlay", self._show_ford_radar_overlay),
       ("FordPrefHybridBatteryStatus", self._show_hybrid_battery_status),
@@ -152,6 +156,7 @@ class BluePilotLayout(Widget):
       ("disable_downhill_comp_UI", self._disable_dowhill_comp),
       ("BPLongRegenBlend", self._regen_blend),
       ("BpShowLateralControl", self._show_lateral_control),
+      ("BPShowSteerAtLimit", self._show_steer_at_limit),
       ("BPUIDebugLog", self._ui_debug_log),
     )
 
@@ -229,6 +234,33 @@ class BluePilotLayout(Widget):
       icon=bp_list_icon("gps"),
       enabled=lambda: car_gps_supported(ui_state.CP),
     )
+
+    # At night the screen follows the dash dimmer (bp/lib/cabin_brightness.py)
+    self._cabin_brightness = toggle_item(
+      lambda: tr("Match Dash Brightness"),
+      self._vehicle_note("cabin_brightness", lambda: tr("At night the screen follows the dash lights and the dimmer wheel. " +
+                                                        "By day it uses its own light sensor. Fords only.")),
+      initial_state=self._safe_get_bool(self._params, "BPCabinBrightness"),
+      callback=lambda state: self._toggle_callback(state, "BPCabinBrightness"),
+      icon=bp_list_icon("brightness"),
+      enabled=lambda: "cabin_brightness" not in self._unsupported,
+    )
+
+    # F-150 Lightning DC charge screen (bluepilot/selfdrive/dc_charge): off, bus 0 only, or bus 0 and the OBD-II port
+    self._dc_charge_screen = multiple_button_item(
+      lambda: tr("DC Charge Screen"),
+      self._vehicle_note("dc_charge", lambda: tr("While the truck DC fast-charges in Park, show the charge power, SOC, cell spread " +
+                                                  "and pack temperatures. CAN + OBD also shows the charge-port pin temperatures, " +
+                                                  "the station's limits and what limits the power; it needs the optional comma " +
+                                                  "power cable, and BluePilot goes offroad for the charge while it reads the " +
+                                                  "truck's charge module. F-150 Lightning only.")),
+      buttons=[lambda: tr("Off"), lambda: tr("CAN"), lambda: tr("CAN + OBD")],
+      button_width=225,
+      callback=self._set_dc_charge_mode,
+      selected_index=self._dc_charge_mode_index(self._params),
+      icon=bp_list_icon("ev_battery"),
+    )
+    self._dc_charge_screen.action_item.set_enabled(lambda: "dc_charge" not in self._unsupported)
 
     # Lane line status color toggle (issue #109: option to keep lane lines grey instead of green when engaged)
     self._disable_lane_line_status_color = toggle_item(
@@ -376,6 +408,14 @@ class BluePilotLayout(Widget):
       icon=bp_list_icon("ball")
     )
 
+    self._show_battery_temp = toggle_item(
+      lambda: tr("Show Battery Temp"),
+      lambda: tr("Show the HV battery temperature icon with the coolant heating or cooling arrow."),
+      initial_state=self._safe_get_bool(self._params, "BPShowBatteryTemp"),
+      callback=lambda state: self._toggle_callback(state, "BPShowBatteryTemp"),
+      icon="warning.png"
+    )
+
     # Show MADS beam toggle
     self._show_mads_beam = toggle_item(
       lambda: tr("Show MADS Beam"),
@@ -391,6 +431,14 @@ class BluePilotLayout(Widget):
       lambda: tr("Rotate the steering wheel icon to match the current steering angle."),
       initial_state=self._safe_get_bool(self._params, "BPAnimateSteeringWheel"),
       callback=lambda state: self._toggle_callback(state, "BPAnimateSteeringWheel"),
+      icon=bp_list_icon("animate_wheel")
+    )
+
+    self._show_wheel_hand = toggle_item(
+      lambda: tr("Show Hand While You Steer"),
+      lambda: tr("Draw a hand on the steering wheel icon while you turn the wheel yourself. Hands only resting on the wheel don't show it."),
+      initial_state=self._safe_get_bool(self._params, "BPShowWheelHand"),
+      callback=lambda state: self._toggle_callback(state, "BPShowWheelHand"),
       icon=bp_list_icon("animate_wheel")
     )
 
@@ -885,6 +933,17 @@ class BluePilotLayout(Widget):
       icon=bp_list_icon("wheel_mode")
     )
 
+    # the quiet note at the steering module's limit (#658)
+    self._show_steer_at_limit = toggle_item(
+      lambda: tr("Show Steering at Limit"),
+      lambda: tr("Show a small, silent \"Steering at Limit\" note when the steering module is at its torque limit in a " +
+                 "curve but the car is still making the turn. Some modules reach the limit in most curves. Turn Exceeds " +
+                 "Steering Limit still sounds when the car runs wide."),
+      initial_state=self._safe_get_bool(self._params, "BPShowSteerAtLimit"),
+      callback=lambda state: self._toggle_callback(state, "BPShowSteerAtLimit"),
+      icon=bp_list_icon("steering_support")
+    )
+
     # Preferred WiFi Network selector
     self._preferred_network_action = ButtonAction(lambda: tr("SELECT"))
     self._preferred_network_action.set_value(lambda: self._get_preferred_network_display())
@@ -983,6 +1042,7 @@ class BluePilotLayout(Widget):
       self._disable_lane_change_under_speed,
       self._blinker_min_speed,
       self._show_lateral_control,
+      self._show_steer_at_limit,
     ]
     lateral_header = CollapsibleSectionHeader(tr("Lateral Tuning"), subtitle=tr("Steering support, Database Tuning, lane changes"),
                                               icon=sp_icons + "icon_lateral.png")
@@ -994,9 +1054,12 @@ class BluePilotLayout(Widget):
 
     lateral_section = [lateral_header] + lateral_items + [angle_header] + angle_items + [curv_header] + curv_items
 
-    vehicle_section = _section(tr("Vehicle"), tr("Pinion yaw sensor, car GPS, 12V battery"), sp_icons + "icon_vehicle.png", [
+    vehicle_section = _section(tr("Vehicle"), tr("Pinion yaw sensor, car GPS, dash brightness, DC charge screen, 12V battery"),
+                               sp_icons + "icon_vehicle.png", [
       self._steer_angle_curvature,
       self._car_gps,
+      self._cabin_brightness,
+      self._dc_charge_screen,
       self._vbatt_pause_charging,
       self._fw_report_btn,
     ])
@@ -1046,7 +1109,9 @@ class BluePilotLayout(Widget):
         self._show_brake_status,
         self._show_confidence_ball,
         self._show_mads_beam,
+        self._show_battery_temp,
         self._animate_steering_wheel,
+        self._show_wheel_hand,
         self._wheel_icon_style_btn,
         self._dm_icon_style_btn,
         self._show_ford_radar_overlay,
@@ -1205,7 +1270,9 @@ class BluePilotLayout(Widget):
                                                       ("regen", regen_supported(ui_state.CP)),
                                                       ("power_flow", power_flow_supported(ui_state.CP)),
                                                       ("cluster", cluster_display_supported(ui_state.CP)),
-                                                      ("blinker_hold", blinker_hold_supported(ui_state.CP))) if not supported}
+                                                      ("blinker_hold", blinker_hold_supported(ui_state.CP)),
+                                                      ("cabin_brightness", cabin_brightness_supported(ui_state.CP)),
+                                                      ("dc_charge", dc_charge_supported(ui_state.CP))) if not supported}
 
     # Refresh toggles from params to mirror external changes (use fresh for params we just wrote)
     for key, item in self._refresh_toggles:
@@ -1505,6 +1572,19 @@ class BluePilotLayout(Widget):
   def _set_overlay_size(self, button_index: int):
     """Handle overlay size button selection."""
     self._params.put("FordPrefRadarOverlaySize", button_index)
+
+  def _set_dc_charge_mode(self, button_index: int):
+    try:
+      self._params.put("BPDcChargeMode", int(button_index))
+    except UnknownKeyName:
+      pass
+
+  def _dc_charge_mode_index(self, params) -> int:
+    try:
+      mode = int(self._safe_get(params, "BPDcChargeMode", 0) or 0)
+    except (TypeError, ValueError):
+      return 0
+    return mode if mode in (0, 1, 2) else 0
 
   def _set_overlay_style(self, button_index: int):
     try:
