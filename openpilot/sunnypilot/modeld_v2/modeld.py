@@ -563,8 +563,12 @@ def main(demo=False):
       turn_clear_pending = (turn_clear_pending or turn_active) and DH.turn_frames == 0
       if turn_clear_pending and desire_state[log.Desire.turnLeft] + desire_state[log.Desire.turnRight] < 0.1:
         turn_clear_pending = False
+        # BluePilot: with JetLink joined, model is JetLink's, whose large model keeps its desire history on the host and
+        # has no clear_turn_desire; an AttributeError here would end modeld for the drive
         for turn_model in filter(None, (model, small_model)):
-          turn_model.clear_turn_desire()
+          if (clear_turn := getattr(turn_model, 'clear_turn_desire', None)) is not None:
+            clear_turn()
+        # End BluePilot
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       mdv2sp_send.valid = modelv2_send.valid
