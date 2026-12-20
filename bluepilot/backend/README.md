@@ -15,8 +15,8 @@ the Wi-Fi media session. This package has no server of its own.
 | `companion_exports.py` | Durable clip exports, each owned by the paired phone that made it. |
 | `companion_overlay.py` | Draws recorded BluePilot driving data on low-bandwidth road video. |
 | `companion_preview_cache.py` | Recent camera previews held by the parked Companion process. |
-| `companion_web.py` | The app's web bundle as this comma ships it, below. |
 | `companion_settings.py` | The app's device settings, generated from sunnylink's settings schema and the params metadata. |
+| `setting_help.py` | Descriptions for controls without help in the source schema. The parked catalog keeps existing descriptions and details. |
 | `companion_params.py` | Titles, types and flags for params that sunnylink's schema does not describe, read from `params_keys.h` and the on-device settings panels. |
 | `recording_storage.py` | Measures the physical copies of one parked recording. |
 | `recording_removal.py` | Reviews and removes the exact copies of one parked recording. |
@@ -27,8 +27,10 @@ the Wi-Fi media session. This package has no server of its own.
 
 ## Drive place names
 
-`bp_route_places` (in the BluePilot block of `openpilot/system/manager/process_config.py`) runs while parked, and only
-once a phone is paired. For each finished drive it reads the first and last GPS fix from the qlogs and asks
+`bp_route_places` runs only after someone enables **Drive place names** in Companion on the comma. This is off by
+default, including after an upgrade. The car must be off with Companion Bluetooth enabled and a phone paired.
+Turning it off stops new requests and preserves the cached names. For each finished drive, including older
+recordings, the comma reads the first and last GPS fix from the qlogs and asks
 OpenStreetMap Nominatim for a place name. Coordinates are rounded to 0.01° (about 1 km) before they leave the comma,
 requests are spaced at least a second apart, and names are cached by the rounded key. The result is written to
 `/data/bluepilot/routes/metrics_cache/<route>.json`, which `companion.py` reads for the drive list.
@@ -39,15 +41,35 @@ The Bluetooth service serves previews, downloads and exports from its own listen
 Companion session: on shared Wi-Fi at a random port, on the comma's hotspot at `172.29.165.1:8089`, or for a remote
 access session on loopback at a random port, which the phone reaches at the comma's tailnet address.
 
-## Web bundle
+The parked drive overview advertises `routeArchive: 2` to paired phones. Operation 129 lists up to 12 segments
+from a zero-based position in the open drive. Operation 130 grants one original file part. Its 24-bit argument
+contains the segment position (12 bits), slot in `companion_download.ORIGINAL_NAMES` (4 bits) and 4 MiB part
+number (8 bits). Segment positions are independent of gaps in the recording. The phone checks the returned
+route, segment number, filename, file version, byte count and part before using the one-time download.
+Only the four camera filenames and the qlog and rlog variants are eligible. The file is checked again at
+redemption. An active download hotspot renews on each original-file grant while the comma stays parked and paired.
+The phone saves the originals and timeline metadata. It remuxes the selected camera locally on demand and
+can export a ZIP without a connection. Saving a route requires no MP4 export or encoder on the comma.
 
-The app ships a copy of its screens (a web bundle) and falls back to it. When `companion_web/` holds `bundle.zip`,
-`manifest.json` and `manifest.sig`, the comma offers that build too, so the app's screens match the backend they talk
-to. Bluetooth command 106 (`WEB_BUNDLE`) returns the manifest and signature as shipped; with argument 1 it also
-returns the media listener's address, which serves the zip at `/api/companion/web/bundle.zip` while parked. The app
-checks the signature with a public key built into it, and the zip's SHA-256 and size against the manifest, before
-it loads the bundle. The comma only checks that the zip matches its manifest and never signs anything; a bundle
-that doesn't match is not offered.
+Companion runs the screens included in the installed phone app. Command 106 and bit 32 of the second
+capability byte are reserved for compatibility with older phones.
+
+## Pinned recordings
+
+Companion calls a recording kept longer (`bluepilot/system/recording_retention.py`) pinned. With the owner's iCloud
+switch for pinned drives on, the phone copies every raw file of every pinned recording to their iCloud Drive: the three
+camera files, `qcamera.ts`, the rlog and the qlog of each segment. A paired parked session advertises bit 4 (value 16)
+of the third capability byte. Command 124 (`PINNED_FILES`) reads a page of that listing from an offset, as
+`[segment, file, bytes]` rows with `first`, `nextOffset`, `total` and `chunkBytes`; offset 0 lists the files again.
+Command 125 (`PINNED_FILE`) grants one file by its position in the listing the phone read, or replies `address: null`
+when the phone can't reach the comma's media listener.
+
+The listener sends a granted file one 4 MiB chunk per request, `GET /api/companion/file?chunk=N`, so a camera file
+never sits in the service's memory ([`companion_route_files.py`](companion_route_files.py)). Each chunk is a 12-byte
+nonce and AES-GCM ciphertext under the grant's key, with the segment, the file's name, the chunk number and the number
+of chunks as additional data. A grant lasts while chunks keep coming (two minutes idle, an hour at most), and ends when
+the comma leaves park, the phone's pairing is forgotten, the file changes or the recording is unpinned. Both commands
+need the phone beside the car: they aren't in `REMOTE_COMMANDS`, so a copy never runs over a phone's cellular data.
 
 ## Parked mounting level
 
