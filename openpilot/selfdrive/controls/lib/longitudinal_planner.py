@@ -21,6 +21,8 @@ from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import Lon
 from openpilot.common.bluepilot import is_bluepilot
 if is_bluepilot():
   from openpilot.bluepilot.selfdrive.controls.soft_stop_bp import SoftStop
+  # BluePilot: Curve Speed Controller (StarPilot, MIT) may only lower v_cruise for a curve ahead; off by default
+  from openpilot.bluepilot.selfdrive.controls.curve_speed_controller.curve_speed_bp import CurveSpeedControllerBP
 # End BluePilot
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
@@ -48,6 +50,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
     self.soft_stop = SoftStop() if is_bluepilot() else None  # BluePilot: Soft Stop
+    self.curve_speed_bp = CurveSpeedControllerBP(self.CP) if is_bluepilot() else None  # BluePilot: Curve Speed Controller
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a
@@ -94,6 +97,10 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     # Get new v_cruise and a_target from Smart Cruise Control and Speed Limit Assist
     prev_output_a_target = self.output_a_target  # the cruise law's lower bound, before update_targets reseeds it
     v_cruise, self.output_a_target = LongitudinalPlannerSP.update_targets(self, sm, self.v_desired_filter.x, self.output_a_target, v_cruise)
+    # BluePilot: Curve Speed Controller, off by default: min(v_cruise, a curve ceiling), never higher
+    if self.curve_speed_bp is not None:
+      v_cruise = min(v_cruise, self.curve_speed_bp.update(sm, v_cruise, self.mpc.source == LongitudinalPlanSource.cruise))
+    # End BluePilot
 
     self.mpc.set_weights(prev_accel_constraint, personality=personality)
     if self.CP.openpilotLongitudinalControl:
