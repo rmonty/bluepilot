@@ -7,6 +7,7 @@ from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
 # BluePilot: rainbow path kept in a BP module (CPU gradient since upstream removed shaders)
 from openpilot.bluepilot.ui.lib.bp_shaders import draw_rainbow_polygon
+from openpilot.selfdrive.ui.bp.onroad.blindspot_hatch_bp import BlindspotHatchMixin
 # BluePilot: Rad Racer 8-bit road, shared with the TICI renderer
 from openpilot.selfdrive.ui.bp.onroad.rad_racer_road import RadRacerRoadMixin, RAD_RACER_DASH_LEN_M, RAD_RACER_GAP_LEN_M
 # BluePilot: seasonal theme packs (colors.json overrides for road colors)
@@ -17,13 +18,14 @@ from openpilot.selfdrive.ui.bp.lib.model_path_color_bp import (
   normalize_model_path_color,
 )
 
-class ModelRendererBP(RadRacerRoadMixin, ModelRenderer):
+class ModelRendererBP(BlindspotHatchMixin, RadRacerRoadMixin, ModelRenderer):
   def __init__(self):
     super().__init__()
     self._bp_params = Params()
     self._rainbow_v = 20
     self._disable_lane_line_status_color = self._bp_params.get_bool("BPDisableLaneLineStatusColor")
     self._rainbow_lane_lines = self._bp_params.get_bool("BPRainbowLines")
+    self._init_blindspot_hatch(self._bp_params)  # yellow hatching on the adjacent lane (BPBlindspotHatch, off)
     # BluePilot: Rad Racer 8-bit theme (green game road; dash scroll animation state)
     self._rad_racer = theme_pack.rad_racer_active(self._bp_params)
     self._dash_phase = 0.0
@@ -124,6 +126,7 @@ class ModelRendererBP(RadRacerRoadMixin, ModelRenderer):
       self._draw_rad_racer_road()
       return
     offset = np.array([self._rect.x, self._rect.y], dtype=np.float32)
+    self._draw_blindspot_hatch(offset)  # under the lane lines
     rainbow_lane_lines_active = self._rainbow_lane_lines_active(ui_state.sm)
 
     for i, lane_line in enumerate(self._lane_lines):
