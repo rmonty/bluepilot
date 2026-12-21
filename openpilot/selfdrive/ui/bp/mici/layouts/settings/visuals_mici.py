@@ -72,6 +72,7 @@ class VisualsLayoutMici(NavScroller):
     self.hide_camera_view = BigParamControlBP("Minimal Driving View", "BPHideCameraView")
     self.rainbow_lane_lines = BigParamControlBP("Rainbow Lane Lines", "BPRainbowLines")
     self.show_blindspot_ui = BigParamControlBP("Show Blindspot Overlay", "ShowBlindspotOverlay")
+    self.blindspot_hatch = BigParamControlBP("Blindspot Lane Hatching", "BPBlindspotHatch")
     self.show_brake_status = BigParamControlBP("Show Brake Status", "ShowBrakeStatus")
     self.show_battery_temp = BigParamControlBP("Show Battery Temp", "BPShowBatteryTemp")
     self.animate_steering_wheel = BigParamControlBP("Animate Steering Wheel", "BPAnimateSteeringWheel")
@@ -116,6 +117,7 @@ class VisualsLayoutMici(NavScroller):
       self.hide_camera_view,
       self.rainbow_lane_lines,
       self.show_blindspot_ui,
+      self.blindspot_hatch,
       self.show_brake_status,
       self.show_battery_temp,
       self.animate_steering_wheel,
@@ -139,6 +141,7 @@ class VisualsLayoutMici(NavScroller):
       ("BPThemeAutoSeasonal", self.theme_auto_seasonal),
       ("BPRainbowLines", self.rainbow_lane_lines),
       ("ShowBlindspotOverlay", self.show_blindspot_ui),
+      ("BPBlindspotHatch", self.blindspot_hatch),
       ("ShowBrakeStatus", self.show_brake_status),
       ("BPShowBatteryTemp", self.show_battery_temp),
       ("BPAnimateSteeringWheel", self.animate_steering_wheel),

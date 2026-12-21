@@ -131,6 +131,7 @@ class BluePilotLayout(Widget):
       ("BPSceneMapRoads", self._scene_map_roads),
       ("BPRainbowLines", self._rainbow_lane_lines),
       ("ShowBlindspotOverlay", self._show_blindspot),
+      ("BPBlindspotHatch", self._blindspot_hatch),
       ("BPLaneChangeAnimation", self._lane_change_anim),
       ("ShowBrakeStatus", self._show_brake_status),
       ("BPHideOnroadBorder", self._hide_onroad_border),
@@ -362,6 +363,14 @@ class BluePilotLayout(Widget):
       lambda: tr("Display red overlay when vehicle is detected in blindspot."),
       initial_state=self._safe_get_bool(self._params, "ShowBlindspotOverlay"),
       callback=lambda state: self._toggle_callback(state, "ShowBlindspotOverlay"),
+      icon=bp_list_icon("blindspot")
+    )
+
+    self._blindspot_hatch = toggle_item(
+      lambda: tr("Blindspot Lane Hatching"),
+      lambda: tr("Draw yellow diagonal hatching on the adjacent lane while a vehicle is in the blindspot."),
+      initial_state=self._safe_get_bool(self._params, "BPBlindspotHatch"),
+      callback=lambda state: self._toggle_callback(state, "BPBlindspotHatch"),
       icon=bp_list_icon("blindspot")
     )
 
@@ -1105,6 +1114,7 @@ class BluePilotLayout(Widget):
         self._model_path_color,
         self._rainbow_lane_lines,
         self._show_blindspot,
+        self._blindspot_hatch,
         self._lane_change_anim,
         self._show_brake_status,
         self._show_confidence_ball,

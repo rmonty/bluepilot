@@ -359,6 +359,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     // BluePilot (BPx): BluePilot's own settings
     {"ShowBlindspotOverlay", {PERSISTENT | BACKUP, BOOL, "1"}},
+    {"BPBlindspotHatch", {PERSISTENT | BACKUP, BOOL, "0"}},  // comma 3X/4: yellow hatching on the adjacent lane while the blind spot is occupied
     {"send_hands_free_cluster_msg", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"BPLaneChangeCluster", {PERSISTENT | BACKUP, BOOL, "1"}},
     // the lateral settings' names before the curvature / angle split (params_migration.py seeds the new ones from them)

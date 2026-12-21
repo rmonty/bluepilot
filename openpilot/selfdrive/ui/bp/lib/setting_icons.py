@@ -37,6 +37,7 @@ _BP = {
   "BPHideCameraView": "minimal_view",
   "BPRainbowLines": "rainbow",
   "ShowBlindspotOverlay": "blindspot",
+  "BPBlindspotHatch": "blindspot",
   "ShowBrakeStatus": "brake",
   "BPAnimateSteeringWheel": "animate_wheel",
   "BPShowWheelHand": "animate_wheel",

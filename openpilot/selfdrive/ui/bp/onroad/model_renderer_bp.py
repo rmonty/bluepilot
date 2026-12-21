@@ -51,6 +51,7 @@ MINIMAL_VIEW_NEUTRAL_LANE_COLOR = rl.Color(185, 205, 225, 255)
 # BluePilot: Rad Racer 8-bit theme road styling
 # BluePilot: Rad Racer road constants + drawing methods moved to rad_racer_road.py so the
 # comma four (MICI) renderer can share them; values unchanged.
+from openpilot.selfdrive.ui.bp.onroad.blindspot_hatch_bp import BlindspotHatchMixin
 from openpilot.selfdrive.ui.bp.onroad.lane_change_bp import LaneChangeOverlay, Ribbon, draw_ribbons
 from openpilot.selfdrive.ui.bp.onroad.rad_racer_road import (
   RadRacerRoadMixin, RAD_RACER_ROAD_EDGE_WIDTH, RAD_RACER_DASH_LEN_M, RAD_RACER_GAP_LEN_M,
@@ -70,7 +71,7 @@ def chevron_box(glow) -> LeadBox:
   return LeadBox(min(xs), min(ys), max(xs), max(ys))
 
 
-class ModelRendererBP(RadRacerRoadMixin, ModelRenderer):
+class ModelRendererBP(BlindspotHatchMixin, RadRacerRoadMixin, ModelRenderer):
   """BluePilot ModelRenderer with enhanced lane lines, path smoothing, and radar overlay."""
   chevron_metrics: ChevronMetricsBP
 
@@ -121,6 +122,7 @@ class ModelRendererBP(RadRacerRoadMixin, ModelRenderer):
     self._read_scene_params()
     self._lane_change = LaneChangeOverlay()
     self._lane_change_anim = self._bp_params.get_bool("BPLaneChangeAnimation")
+    self._init_blindspot_hatch(self._bp_params)  # yellow hatching on the adjacent lane (BPBlindspotHatch, off)
 
     # BluePilot: Lead position smoothing filters to reduce radar jitter
     dt = 1 / gui_app.target_fps
@@ -576,6 +578,7 @@ class ModelRendererBP(RadRacerRoadMixin, ModelRenderer):
     if self._rad_racer:
       self._draw_rad_racer_road()
       return
+    self._draw_blindspot_hatch()  # under the lane lines
     self._draw_enhanced_lane_lines()
 
   # BluePilot: _rad_racer_road_color / _draw_rad_racer_road / _draw_curbed_line /
