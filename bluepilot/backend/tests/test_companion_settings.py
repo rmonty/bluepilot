@@ -177,6 +177,27 @@ class TestCompanionSettingsCatalog(unittest.TestCase):
     _, vehicle = items_of(self.build({"BPLaneChangeBlinkerHold": False})[1], cs.VEHICLE_PANEL)
     self.assertEqual(vehicle["BPLaneChangeOnTap"]["disabledReason"], "Turn on Hold Blinker Through Lane Change first.")
 
+  def test_curve_speed_hatching_and_alert_toggles_are_registered_not_raw(self):
+    toggles = {"visuals": ["BPBlindspotHatch"],
+               "cruise": ["BPCurveSpeedController", "BPCurveSpeedControllerNoLead"],
+               "device": ["BPLoudBlindspotAlert", "BPLoudBlindspotAlertWhenDisengaged",
+                          "BPLoudBlindspotAlertMuteAtStandstill", "BPLeadDepartingAlert"]}
+    for model in (cs.THREE_X, cs.FOUR):
+      with self.subTest(model=model):
+        _, catalog = self.build(model=model)
+        _, more = items_of(catalog, cs.MORE_PANEL)
+        for panel, keys in toggles.items():
+          _, items = items_of(catalog, panel)
+          for key in keys:
+            self.assertEqual(items[key]["kind"], "toggle", key)
+            self.assertTrue(items[key].get("description"), key)
+            self.assertNotIn(key, more, key)  # listed with its screen, not again as a raw More settings toggle
+        _, cruise = items_of(catalog, "cruise")
+        self.assertTrue(cruise["BPCurveSpeedController"]["driving"])
+        self.assertTrue(cruise["BPCurveSpeedControllerNoLead"]["disabledReason"])  # needs the controller on
+        self.assertNotIn("BPCurveComfortData", more)  # learned data, not a setting
+        self.assertNotIn(cs.handle_for("BPCurveComfortData"), catalog.items)
+
   def test_driving_marks_come_from_the_code_that_reads_each_setting(self):
     _, catalog = self.build()
     _, toggles = items_of(catalog, "toggles")

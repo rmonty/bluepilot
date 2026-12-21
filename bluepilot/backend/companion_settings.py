@@ -195,6 +195,8 @@ BP_ITEMS: tuple[tuple[str, str, str, tuple[dict, ...]], ...] = (
     _bp("BPShowMadsBeam", "toggle", "Steering-only beam",
         "Draw a colored beam in the confidence indicator during steering-only assist."),
     _bp("ShowBlindspotOverlay", "toggle", "Blindspot overlay", "Show the vehicle's reported blindspot on the driving display."),
+    _bp("BPBlindspotHatch", "toggle", "Blindspot lane hatching",
+        "Draw yellow diagonal hatching on the adjacent lane while a vehicle is in the blindspot."),
     _bp("ShowBrakeStatus", "toggle", "Brake status", "Show when the brakes are applied."),
     _bp("BPParkSensors", "toggle", "Parking sensor overlay", "Show nearby obstacles reported by the parking sensors.",
         visibility=[C3X_ONLY]),
@@ -270,6 +272,21 @@ BP_ITEMS: tuple[tuple[str, str, str, tuple[dict, ...]], ...] = (
     _bp("BPCustSoundsSelection", "multiple_button", "Engage and disengage sound",
         "Choose the paired sound effects. Changes take effect after device restart.",
         options=((0, "Comma four"), (1, "Comma 3X"), (2, "Tesla")), enablement=[_param("BPUseCustomSounds")]),
+    _bp("BPLoudBlindspotAlert", "toggle", "Blindspot warning while steering",
+        "Chime when you signal toward a car in the blindspot while steering is active, at any speed."),
+    _bp("BPLoudBlindspotAlertWhenDisengaged", "toggle", "Blindspot warning when disengaged",
+        "Chime when you signal toward a car in the blindspot while steering is not active."),
+    _bp("BPLoudBlindspotAlertMuteAtStandstill", "toggle", "Mute disengaged blindspot warning when stopped",
+        "Skip the disengaged blindspot warning while the car is stopped."),
+    _bp("BPLeadDepartingAlert", "toggle", "Lead departing alert",
+        "Chime when the vehicle stopped ahead pulls away while you are still stopped in drive."),
+  )),
+  # The on-device Longitudinal Tuning section holds these; the learned data behind them (BPCurveComfortData) is internal
+  ("cruise", "bp_curve_speed", "Curve speed", (
+    _bp("BPCurveSpeedController", "toggle", "Curve speed controller",
+        "Slow for curves ahead, using what it learned from your own driving. It can only lower the set speed, never raise it."),
+    _bp("BPCurveSpeedControllerNoLead", "toggle", "Curve speed: only without a lead car",
+        "Only slow for curves when there is no lead car ahead.", enablement=[_param("BPCurveSpeedController")]),
   )),
   # The comma's own screen while BP view shows the drive on the phone (openpilot/selfdrive/ui/bp/lib/bpview_screen.py)
   ("display", "bp_view", "BP view", (
