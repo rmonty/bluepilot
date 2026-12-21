@@ -360,6 +360,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // BluePilot (BPx): BluePilot's own settings
     {"ShowBlindspotOverlay", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"BPBlindspotHatch", {PERSISTENT | BACKUP, BOOL, "0"}},  // comma 3X/4: yellow hatching on the adjacent lane while the blind spot is occupied
+    // BluePilot: alerts from StarPilot (bluepilot/selfdrive/selfdrived/driver_alerts), presentation only
+    {"BPLoudBlindspotAlert", {PERSISTENT | BACKUP, BOOL, "0"}},  // blind-spot warning on a signal while steering, at any speed
+    {"BPLoudBlindspotAlertWhenDisengaged", {PERSISTENT | BACKUP, BOOL, "0"}},  // the same with steering not active
+    {"BPLoudBlindspotAlertMuteAtStandstill", {PERSISTENT | BACKUP, BOOL, "0"}},  // no disengaged warning while stopped
+    {"BPLeadDepartingAlert", {PERSISTENT | BACKUP, BOOL, "0"}},  // chime when the stopped lead ahead pulls away
     {"send_hands_free_cluster_msg", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"BPLaneChangeCluster", {PERSISTENT | BACKUP, BOOL, "1"}},
     // the lateral settings' names before the curvature / angle split (params_migration.py seeds the new ones from them)

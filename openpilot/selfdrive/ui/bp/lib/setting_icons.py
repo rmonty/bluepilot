@@ -25,6 +25,10 @@ _BP = {
   # Audio
   "BPUseCustomSounds": "speaker",
   "BPCustSoundsSelection": "sound",
+  "BPLoudBlindspotAlert": "blindspot",
+  "BPLoudBlindspotAlertWhenDisengaged": "blindspot",
+  "BPLoudBlindspotAlertMuteAtStandstill": "blindspot",
+  "BPLeadDepartingAlert": "radar",
   # Visuals
   "mici_complication": "gauge",
   "RainbowMode": "rainbow",

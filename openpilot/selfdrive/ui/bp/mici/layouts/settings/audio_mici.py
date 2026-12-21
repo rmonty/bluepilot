@@ -27,9 +27,20 @@ class AudioLayoutMici(NavScroller):
       select_callback=self._on_sound_selection_changed,
     )
 
+    # Alerts from StarPilot (bluepilot/selfdrive/selfdrived/driver_alerts), each off by default
+    self.loud_blindspot_alert = BigParamControlBP("Blindspot Warning While Steering", "BPLoudBlindspotAlert")
+    self.loud_blindspot_disengaged = BigParamControlBP("Blindspot Warning When Disengaged",
+                                                       "BPLoudBlindspotAlertWhenDisengaged")
+    self.loud_blindspot_mute_standstill = BigParamControlBP("Mute Blindspot Warning When Stopped",
+                                                            "BPLoudBlindspotAlertMuteAtStandstill")
+    self.lead_departing_alert = BigParamControlBP("Lead Departing Alert", "BPLeadDepartingAlert")
+    self._alert_toggles = (self.loud_blindspot_alert, self.loud_blindspot_disengaged,
+                           self.loud_blindspot_mute_standstill, self.lead_departing_alert)
+
     self._scroller.add_widgets([
       self.use_custom_sounds,
       self.custom_sound_selection,
+      *self._alert_toggles,
     ])
     self._update_buttons()
 
@@ -50,6 +61,8 @@ class AudioLayoutMici(NavScroller):
 
   def _update_buttons(self) -> None:
     self.use_custom_sounds.refresh()
+    for toggle in self._alert_toggles:
+      toggle.refresh()
     self.custom_sound_selection._load_value()
     self.custom_sound_selection.set_enabled(self.use_custom_sounds.params.get_bool("BPUseCustomSounds"))
 

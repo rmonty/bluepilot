@@ -141,6 +141,10 @@ class BluePilotLayout(Widget):
       ("BPAnimateSteeringWheel", self._animate_steering_wheel),
       ("BPShowWheelHand", self._show_wheel_hand),
       ("BPUseCustomSounds", self._use_custom_sounds),
+      ("BPLoudBlindspotAlert", self._loud_blindspot_alert),
+      ("BPLoudBlindspotAlertWhenDisengaged", self._loud_blindspot_disengaged),
+      ("BPLoudBlindspotAlertMuteAtStandstill", self._loud_blindspot_mute_standstill),
+      ("BPLeadDepartingAlert", self._lead_departing_alert),
       ("FordPrefShowRadarLeadOverlay", self._show_ford_radar_overlay),
       ("FordPrefHybridBatteryStatus", self._show_hybrid_battery_status),
       ("FordPrefHybridPowerFlow", self._show_hybrid_power_flow),
@@ -520,6 +524,36 @@ class BluePilotLayout(Widget):
       initial_state=self._safe_get_bool(self._params, "BPUseCustomSounds"),
       callback=self._on_custom_sounds_toggled,
       icon=bp_list_icon("speaker")
+    )
+
+    # Alerts from StarPilot (bluepilot/selfdrive/selfdrived/driver_alerts), each off by default
+    self._loud_blindspot_alert = toggle_item(
+      lambda: tr("Blindspot Warning While Steering"),
+      lambda: tr("Chime when you signal toward a car in the blindspot while steering is active, at any speed."),
+      initial_state=self._safe_get_bool(self._params, "BPLoudBlindspotAlert"),
+      callback=lambda state: self._toggle_callback(state, "BPLoudBlindspotAlert"),
+      icon=bp_list_icon("blindspot")
+    )
+    self._loud_blindspot_disengaged = toggle_item(
+      lambda: tr("Blindspot Warning When Disengaged"),
+      lambda: tr("Chime when you signal toward a car in the blindspot while steering is not active."),
+      initial_state=self._safe_get_bool(self._params, "BPLoudBlindspotAlertWhenDisengaged"),
+      callback=lambda state: self._toggle_callback(state, "BPLoudBlindspotAlertWhenDisengaged"),
+      icon=bp_list_icon("blindspot")
+    )
+    self._loud_blindspot_mute_standstill = toggle_item(
+      lambda: tr("Mute Disengaged Blindspot Warning When Stopped"),
+      lambda: tr("Skip the disengaged blindspot warning while the car is stopped."),
+      initial_state=self._safe_get_bool(self._params, "BPLoudBlindspotAlertMuteAtStandstill"),
+      callback=lambda state: self._toggle_callback(state, "BPLoudBlindspotAlertMuteAtStandstill"),
+      icon=bp_list_icon("blindspot")
+    )
+    self._lead_departing_alert = toggle_item(
+      lambda: tr("Lead Departing Alert"),
+      lambda: tr("Chime when the vehicle stopped ahead pulls away while you are still stopped in drive."),
+      initial_state=self._safe_get_bool(self._params, "BPLeadDepartingAlert"),
+      callback=lambda state: self._toggle_callback(state, "BPLeadDepartingAlert"),
+      icon=bp_list_icon("radar")
     )
 
     custom_sound_idx = int(get_custom_sound_selection(self._params))
@@ -1115,9 +1149,13 @@ class BluePilotLayout(Widget):
         self._blinker_hold,
         self._lane_change_on_tap,
       ]) +
-      _section(tr("Audio"), tr("Engage and disengage sounds"), bp_icon("speaker"), [
+      _section(tr("Audio"), tr("Engage and disengage sounds, alerts"), bp_icon("speaker"), [
         self._use_custom_sounds,
         self._custom_sound_selection_btn,
+        self._loud_blindspot_alert,
+        self._loud_blindspot_disengaged,
+        self._loud_blindspot_mute_standstill,
+        self._lead_departing_alert,
       ]) +
       _section(tr("Driving View"), tr("Minimal view, rendered road, lead car"), "icons/road.png", [
         self._hide_camera_view,

@@ -50,6 +50,28 @@ EVENTS_BP: dict[int, dict[str, Alert | AlertCallbackType]] = {
       AlertStatus.normal, AlertSize.small,
       Priority.LOWEST, VisualAlert.none, AudibleAlert.none, 1.),
   },
+
+  # A signal toward an occupied blind spot that openpilot's laneChangeBlocked does not cover: below the lane-change
+  # speed, outside the pre-lane-change state, or with steering not active (driver_alerts/blindspot_alert.py, from
+  # StarPilot). PERMANENT so it shows engaged or not; the settings decide which. Same text and chime as
+  # laneChangeBlocked
+  EventNameBP.loudBlindspot: {
+    ET.PERMANENT: Alert(
+      "Car Detected in Blindspot",
+      "",
+      AlertStatus.userPrompt, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.prompt, .1),
+  },
+
+  # Stopped in a forward gear and the lead ahead pulls away (driver_alerts/departure_alert.py, from StarPilot). Raised
+  # for up to 3 s, one chime
+  EventNameBP.leadDeparting: {
+    ET.PERMANENT: Alert(
+      "Lead Vehicle Departing",
+      "",
+      AlertStatus.userPrompt, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.prompt, .1),
+  },
 }
 
 
