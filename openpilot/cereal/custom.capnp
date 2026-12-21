@@ -594,6 +594,8 @@ struct OnroadEventBP @0x9ccdc8676701b412 {
     bigModelAvailable @0;  # JetLink: the big model is ready while engaged; re-engage to switch to it
     bigModelLinkLost @1;   # JetLink: the big model's link fell while engaged; the small model drives on
     steerAtLimit @2;       # a Ford's steering module is at its torque limit in a turn the car is still making (#658)
+    loudBlindspot @3;      # a signal toward an occupied blind spot that laneChangeBlocked misses (BPLoudBlindspotAlert)
+    leadDeparting @4;      # stopped, and the lead ahead pulls away (BPLeadDepartingAlert)
   }
 }
 # End BluePilot
