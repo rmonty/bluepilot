@@ -22,7 +22,10 @@ from openpilot.common.bluepilot import is_bluepilot
 if is_bluepilot():
   from openpilot.bluepilot.selfdrive.controls.soft_stop_bp import SoftStop
   # BluePilot: Curve Speed Controller (StarPilot, MIT) may only lower v_cruise for a curve ahead; off by default
-  from openpilot.bluepilot.selfdrive.controls.curve_speed_controller.curve_speed_bp import CurveSpeedControllerBP
+  try:
+    from openpilot.bluepilot.selfdrive.controls.curve_speed_controller.curve_speed_bp import CurveSpeedControllerBP
+  except Exception:  # an optional, default-off feature must never stop the planner from starting
+    CurveSpeedControllerBP = None
 # End BluePilot
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
@@ -50,7 +53,12 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
     self.soft_stop = SoftStop() if is_bluepilot() else None  # BluePilot: Soft Stop
-    self.curve_speed_bp = CurveSpeedControllerBP(self.CP) if is_bluepilot() else None  # BluePilot: Curve Speed Controller
+    self.curve_speed_bp = None  # BluePilot: Curve Speed Controller (off unless the param is on; any failure to build leaves it None)
+    if is_bluepilot() and CurveSpeedControllerBP is not None:
+      try:
+        self.curve_speed_bp = CurveSpeedControllerBP(self.CP)
+      except Exception:
+        self.curve_speed_bp = None
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a

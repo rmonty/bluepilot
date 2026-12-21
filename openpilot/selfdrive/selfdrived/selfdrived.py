@@ -160,8 +160,11 @@ class SelfdriveD:
     # BluePilot: informational alerts ported from StarPilot (blind spot, lead departing), each off by default
     self.driver_alerts_bp = None
     if is_bluepilot():
-      from openpilot.bluepilot.selfdrive.selfdrived.driver_alerts.driver_alerts_bp import DriverAlertsBP
-      self.driver_alerts_bp = DriverAlertsBP()
+      try:  # optional, default-off alerts must never stop selfdrived from starting
+        from openpilot.bluepilot.selfdrive.selfdrived.driver_alerts.driver_alerts_bp import DriverAlertsBP
+        self.driver_alerts_bp = DriverAlertsBP()
+      except Exception:
+        self.driver_alerts_bp = None
     # End BluePilot
     self.last_steering_pressed_frame = 0
     self.distance_traveled = 0
