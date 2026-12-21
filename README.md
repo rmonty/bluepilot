@@ -675,6 +675,7 @@ Full details: [BP_CHANGES.json](BP_CHANGES.json) (covers bp-4.0 through 6.x) and
 * [twilsonco](https://github.com/twilsonco/openpilot)
 * B177y and KingStraasha — authors of the Beginner's Guide
 * Zorro and Cone_Guy — PSCM firmware research
+* [StarPilot](https://github.com/StarPilotHQ/StarPilot) (firestar5683 and StarPilot contributors): the Curve Speed Controller, used under the MIT License (see `bluepilot/selfdrive/controls/curve_speed_controller/THIRD_PARTY_NOTICES.md`)
 
 </details>
 
