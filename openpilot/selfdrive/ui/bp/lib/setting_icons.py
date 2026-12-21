@@ -38,6 +38,8 @@ _BP = {
   "BPRainbowLines": "rainbow",
   "ShowBlindspotOverlay": "blindspot",
   "BPBlindspotHatch": "blindspot",
+  "BPCurveSpeedController": "curvature",
+  "BPCurveSpeedControllerNoLead": "curvature",
   "ShowBrakeStatus": "brake",
   "BPAnimateSteeringWheel": "animate_wheel",
   "BPShowWheelHand": "animate_wheel",

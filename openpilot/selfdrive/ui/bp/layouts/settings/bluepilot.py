@@ -23,7 +23,7 @@ from openpilot.selfdrive.ui.bp.lib.steering_wheel_style import (
   SteeringWheelIconStyle,
 )
 # BluePilot: seasonal theme packs
-from openpilot.selfdrive.ui.bp.lib import theme_pack
+from openpilot.selfdrive.ui.bp.lib import theme_pack, curve_comfort_bp
 from openpilot.selfdrive.ui.bp.lib.dm_icon_style import (
   DMIconStyle,
   ensure_dm_icon_style_initialized,
@@ -156,6 +156,8 @@ class BluePilotLayout(Widget):
       ("disable_BP_long_UI", self._disable_BP_long),
       ("disable_downhill_comp_UI", self._disable_dowhill_comp),
       ("BPLongRegenBlend", self._regen_blend),
+      (curve_comfort_bp.ENABLE_PARAM, self._curve_speed),
+      (curve_comfort_bp.NO_LEAD_PARAM, self._curve_speed_no_lead),
       ("BpShowLateralControl", self._show_lateral_control),
       ("BPShowSteerAtLimit", self._show_steer_at_limit),
       ("BPUIDebugLog", self._ui_debug_log),
@@ -933,6 +935,29 @@ class BluePilotLayout(Widget):
       enabled=lambda: "regen" not in self._unsupported,
     )
 
+    # Curve Speed Controller (off): slows for curves ahead from what it learned of the driver's own driving
+    self._curve_speed = toggle_item(
+      lambda: tr("Curve Speed Controller"),
+      lambda: tr("Slow for curves ahead, using what it learned from your own driving. It can only lower the set speed, never raise it. Off by default."),
+      initial_state=self._safe_get_bool(self._params, curve_comfort_bp.ENABLE_PARAM),
+      callback=lambda state: self._toggle_callback(state, curve_comfort_bp.ENABLE_PARAM),
+      icon=bp_list_icon("curvature"),
+    )
+    self._curve_speed_no_lead = toggle_item(
+      lambda: tr("Curve Speed: Only Without a Lead Car"),
+      lambda: tr("Only slow for curves when there is no lead car ahead. Needs Curve Speed Controller on."),
+      initial_state=self._safe_get_bool(self._params, curve_comfort_bp.NO_LEAD_PARAM),
+      callback=lambda state: self._toggle_callback(state, curve_comfort_bp.NO_LEAD_PARAM),
+      icon=bp_list_icon("curvature"),
+    )
+    self._curve_reset_btn = button_item(
+      lambda: tr("Reset Learned Curve Comfort"),
+      lambda: tr("RESET"),
+      lambda: self._curve_reset_description(),
+      callback=self._confirm_curve_reset,
+      enabled=ui_state.is_offroad,  # the planner keeps learned state in memory while driving: reset offroad only
+    )
+
     # Show lateral control mode overlay toggle
     self._show_lateral_control = toggle_item(
       lambda: tr("Show Lateral Control Mode"),
@@ -1136,10 +1161,27 @@ class BluePilotLayout(Widget):
         self._disable_BP_long,
         self._disable_dowhill_comp,
         self._regen_blend,
+        self._curve_speed,
+        self._curve_speed_no_lead,
+        self._curve_reset_btn,
       ]) +
       lateral_section
     )
     # End BluePilot
+
+  def _curve_reset_description(self) -> str:
+    state = curve_comfort_bp.read_state(self._params)
+    base = tr("Forget what the Curve Speed Controller learned from your driving. It starts learning again from scratch. Offroad only.")
+    return f"{tr(curve_comfort_bp.status_text(state))} {base}"
+
+  def _confirm_curve_reset(self) -> None:
+    def handle_confirm(result):
+      if result == DialogResult.CONFIRM:
+        if not curve_comfort_bp.reset_comfort(self._params):
+          gui_app.push_widget(alert_dialog_bp(tr("Could not clear the learned curve data.")))
+
+    gui_app.push_widget(ConfirmDialogBP(
+      tr("Reset learned curve comfort? This cannot be undone."), tr("Reset"), callback=handle_confirm))
 
   def _vehicle_note(self, kind: str, description: Callable[[], str]) -> Callable[[], str]:
     """Explain where the last fingerprinted vehicle cannot use a setting."""
