@@ -14,7 +14,7 @@ ORIGIN_ROUNDOFF_M = 1e-6
 
 
 def normalized_origin(distances: tuple) -> tuple:
-  """Only remove sub-micrometre model-origin roundoff; callers validate all geometry."""
+  """Only remove sub-micrometer model-origin roundoff; callers validate all geometry."""
   if distances and finite_number(distances[0]) and -ORIGIN_ROUNDOFF_M <= distances[0] <= ORIGIN_ROUNDOFF_M and distances[0] != 0:
     return (0.0, *distances[1:])
   return distances

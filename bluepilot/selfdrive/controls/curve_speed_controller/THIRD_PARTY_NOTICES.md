@@ -1,6 +1,6 @@
 # Curve Speed Controller: third-party notices
 
-BluePilot's Curve Speed Controller uses code from StarPilot under the MIT License. The full licence text, with both
+BluePilot's Curve Speed Controller uses code from StarPilot under the MIT License. The full license text, with both
 copyright notices, is in [`LICENSE`](LICENSE) in this folder and must travel with the code.
 
 | Code | Source | Copyright | License |
