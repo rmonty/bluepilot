@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from bluepilot.system.bluetooth import bond, diagnostic_tools, history, links, mount_level, pairing, repairs, setup, software_tools, terminal
+from bluepilot.system.bluetooth import (bond, dbc_brand, dbc_lookup, diagnostic_tools, history, links, mount_level, pairing, repairs, route_power, setup,
+                                      software_tools, terminal)
 from bluepilot.system.companion_tailnet import tailnet
 
 if TYPE_CHECKING:
@@ -81,6 +82,8 @@ PINNED_FILES, PINNED_FILE = 124, 125
 # Original recording files on the open drive. A page starts at a segment ordinal.
 # Each grant selects a segment ordinal (12 bits), file slot (4 bits) and 4 MiB part (8 bits).
 ROUTE_FILES, ROUTE_PART = 129, 130
+MODEL_SIZES = 131
+CAN_DEFINITIONS = 132
 PARKED_CAMERAS = ("road", "wide", "driver")
 # What a remote access session (Session.tailnet_host) may send: reading the comma, its drives, clips, exports and logs,
 # and managing which drives it keeps. Everything else needs the phone beside the car, and a command added later stays
@@ -136,8 +139,10 @@ TAILNET_CAPABILITY = 4  # TAILNET
 HISTORY_CAPABILITY = 8  # Software History: history.HISTORY to history.HISTORY_CONFIRM
 PINNED_FILES_CAPABILITY = 16  # PINNED_FILES and PINNED_FILE: pinned recordings' raw files, for the phone's iCloud copy
 SOFTWARE_TOOLS_CAPABILITY = 32  # third byte, commands 126-128
+MODEL_SIZES_CAPABILITY = 64  # third byte, local parked catalog size lookup
+CAN_DEFINITIONS_CAPABILITY = 128  # local parked lookup by address and length
 MORE_CAPABILITIES = (WIFI_CAPABILITY | MOUNT_LEVEL_CAPABILITY | TAILNET_CAPABILITY | HISTORY_CAPABILITY |
-                     PINNED_FILES_CAPABILITY | SOFTWARE_TOOLS_CAPABILITY)
+                     PINNED_FILES_CAPABILITY | SOFTWARE_TOOLS_CAPABILITY | MODEL_SIZES_CAPABILITY | CAN_DEFINITIONS_CAPABILITY)
 EXTENDED_CAPABILITIES = (MAPS_CAPABILITY | REPAIRS_CAPABILITY | SCREEN_CAPABILITY | PARKED_CAMERAS_CAPABILITY |
                          LIVE_CAMERAS_CAPABILITY | RETIRE_CAPABILITY | PHONE_HOTSPOT_CAPABILITY)
 PARKED_CAPABILITIES = (HOTSPOT_POLL_CAPABILITY | STORAGE_CAPABILITY | ROUTE_REFRESH_CAPABILITY | DIAGNOSTICS_CAPABILITY |
@@ -156,10 +161,18 @@ SETTINGS_WRITES = (SETTINGS_WRITE, SETTINGS_RESTORE, SETTINGS_COLOR, SETTINGS_TE
 # (tailnet.REMOTE_SETTINGS): the display settings, the display preferences, and the settings catalog's armed writes.
 REMOTE_SETTINGS_COMMANDS = frozenset({*range(1, len(SETTINGS) + 1), 13, 60, *SETTINGS_WRITES})
 FRAGMENT_OPERATIONS = (6, 48, 49, 70, PHONE_NAME, MAPS_SELECT, *SETTINGS_WRITES, PHONE_HOTSPOT_SAVE, PHONE_HOTSPOT_MORE, WIFI_CHANGE,
-                       WIFI_MORE, history.HISTORY_ARM)
+                       WIFI_MORE, history.HISTORY_ARM, CAN_DEFINITIONS)
 CAMERAS = ("lq", "front", "wide", "driver")
 SPAN_CAMERAS = {34: "lq", 37: "front", 38: "wide", 39: "driver"}
-MODEL_COMMANDS = (22, 23, 24, 25)
+# Do not wake for background polls of ready exports (43) or pinned file listings (124).
+# The actual downloads refresh the hold separately.
+ROUTE_WORK = frozenset({
+  4, 9, 10, 28, 33, 48, 49, 62, 72,                                     # catalog, telemetry, thumbnails and timing
+  14, 15, 16, 32, *SPAN_CAMERAS, 35, 36, 41, 42, 44, 54, ONROAD_EXPORT,  # previews, downloads and exports
+  50, 51, 63, 64, 65, 66, 67, PINNED_FILE, ROUTE_FILES, ROUTE_PART,       # retention, logs, storage and originals
+  REPLAY_START, REPLAY_SEEK,
+})
+MODEL_COMMANDS = (22, 23, 24, 25, MODEL_SIZES)
 ACCELERATOR_OVERVIEW = 52
 TIMELINE_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="companion-timeline")
 STORAGE_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="companion-route-storage")
@@ -294,6 +307,7 @@ class Session:
     self._level = mount_level.MountLevel()
     self._parked_cameras: dict[str, Any] = {}
     self._model_refresh: dict[str, float] = {}
+    self._can_definitions = dbc_lookup.Lookup()
     self._active_clips = {}
     self._active_route = None
     self._opened_external_volume = None
@@ -303,6 +317,7 @@ class Session:
     self._pending_removal: _PendingRemoval | None = None
     self._next_removal_token = 1
     self._document = b""
+    self._route_document = False
     self._enrollment = enrollment
     self._nonce = nonce
     self._trusted = trusted
@@ -1215,6 +1230,10 @@ class Session:
       return self._start_document(self._models.page(SOURCES[slot], offset))
     if operation == 24 and argument == 0:
       return self._start_document(self._models.status())
+    if operation == MODEL_SIZES:
+      if self.tailnet_host is not None or not self._params.get_bool("IsOffroad") or argument >= len(SOURCES):
+        raise PermissionError("Park near the comma to check model sizes")
+      return self._start_document(self._models.sizes(SOURCES[argument]))
     with pairing.pairing_lock():
       def can_write():
         return pairing.parked() and self._params.get_bool("IsOffroad") and self.credential_valid()
@@ -1248,6 +1267,11 @@ class Session:
     if fragment and operation not in FRAGMENT_OPERATIONS:
       raise ValueError("Unexpected Bluetooth command data")
 
+    previous_document = self._document
+    route_work = self._trusted is not None and operation in ROUTE_WORK
+    if route_work:
+      route_power.note()
+
     if operation == 0 and argument == 0:
       result = self.settings()
     elif 1 <= operation <= len(SETTINGS) and argument in (0, 1):
@@ -1257,6 +1281,16 @@ class Session:
         raise PermissionError("Park the comma before editing display settings")
       set_display_setting(self._params, SETTINGS[operation - 1], bool(argument))
       result = self.settings()
+    elif operation == CAN_DEFINITIONS:
+      if self._trusted is None or not self._params.get_bool("IsOffroad") or self.tailnet_host is not None:
+        raise PermissionError("Pair locally and park before reading definitions")
+      if not 6 <= len(fragment) <= 21:
+        raise ValueError("Invalid CAN query")
+      address, length = struct.unpack(">IB", fragment[:5])
+      brand = dbc_brand.normalize(fragment[5:].decode("ascii"))
+      if not brand or address > 0x1fffffff or not 1 <= length <= 64:
+        raise ValueError("Invalid CAN query")
+      result = self._can_definitions.page(address, argument, brand, frozenset({(address, length)}))
     elif operation == 4:
       result = self._route_page(argument)
     elif operation == 6 and len(fragment) == (16 if argument == 1 else 0) and argument in (0, 1) and self._enrollment is not None:
@@ -1281,6 +1315,8 @@ class Session:
     elif operation == 10:
       result = self._clip(argument)
     elif operation == 11 and 0 < argument < len(self._document):
+      if self._route_document:
+        route_power.note()
       result = self._document[argument:argument + MAX_PAYLOAD]
     elif operation == 12 and argument == 0:
       result = self._display_preferences()
@@ -1577,6 +1613,9 @@ class Session:
       if operation in (21, 22, 24):
         self._document = b""
       raise PermissionError("Bluetooth session unavailable")
+    # Command 11 also pages settings and diagnostics. Intervening pings do not replace the document.
+    if self._document is not previous_document:
+      self._route_document = route_work
     self._sequence = sequence
     self.expires = time.monotonic() + (3 if operation == 7 else IDLE_SECONDS)
     if isinstance(phone := getattr(self._trusted, "id", None), str) and phone and not self._revoked and not self._closed:
