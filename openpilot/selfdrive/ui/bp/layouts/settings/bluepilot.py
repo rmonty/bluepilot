@@ -32,13 +32,12 @@ from openpilot.selfdrive.ui.bp.lib.dm_icon_style import (
 from openpilot.selfdrive.ui.bp.lib.custom_sound import get_custom_sound_selection
 from opendbc.bluepilot_lateral.classic.lateral_curv_ext import PrimaryLateralControl
 from openpilot.bluepilot.selfdrive.car.ford_lateral_support import OFFROAD_ONLY_REASON, SUPPORT_PARAM, restart_notice, \
-  setting_description, support_row, tuning_grayed
+  setting_description, setting_label, support_row, tuning_grayed
 from openpilot.selfdrive.ui.bp.lib.model_path_color_bp import PARAM_KEY as MODEL_PATH_COLOR_PARAM, model_path_color_label
 from openpilot.selfdrive.ui.bp.widgets.model_path_color_dialog_bp import ModelPathColorDialogBP
 from openpilot.selfdrive.ui.bp.lib.blendful import blendful_running
-from openpilot.selfdrive.ui.bp.lib.vehicle_support import (battery_supported, blinker_hold_supported, cabin_brightness_supported,
-                                                            cluster_display_supported, dc_charge_supported, power_flow_supported,
-                                                            regen_supported)
+from openpilot.selfdrive.ui.bp.lib.vehicle_support import (battery_supported, blinker_hold_supported, cabin_brightness_supported, canfd_radar_supported,
+                                                            cluster_display_supported, dc_charge_supported, power_flow_supported, regen_supported)
 from openpilot.selfdrive.ui.bp.onroad.augmented_road_view_bp import GaugeStyle
 from openpilot.selfdrive.ui.bp.onroad.rendered_world import DRIVING_SCENE_RENDERED, DRIVING_SCENES_DRAWN, migrate_scenic_scene
 from openpilot.bluepilot.system.car_gps_bp import car_gps_supported
@@ -120,6 +119,7 @@ class BluePilotLayout(Widget):
       ("FordPrefSteerAngleCurvature", self._steer_angle_curvature),
       ("BPCarGps", self._car_gps),
       ("BPCabinBrightness", self._cabin_brightness),
+      ("FordPrefCanFdRadarLeads", self._canfd_radar_leads),
       ("BPDisableLaneLineStatusColor", self._disable_lane_line_status_color),
       ("BPHideCameraView", self._hide_camera_view),
       ("BPParkSensors", self._park_sensors),
@@ -145,6 +145,7 @@ class BluePilotLayout(Widget):
       ("BPLoudBlindspotAlertWhenDisengaged", self._loud_blindspot_disengaged),
       ("BPLoudBlindspotAlertMuteAtStandstill", self._loud_blindspot_mute_standstill),
       ("BPLeadDepartingAlert", self._lead_departing_alert),
+      ("BPShowRadarTracks", self._show_radar_tracks),
       ("FordPrefShowRadarLeadOverlay", self._show_ford_radar_overlay),
       ("FordPrefHybridBatteryStatus", self._show_hybrid_battery_status),
       ("FordPrefHybridPowerFlow", self._show_hybrid_power_flow),
@@ -268,6 +269,21 @@ class BluePilotLayout(Widget):
       icon=bp_list_icon("ev_battery"),
     )
     self._dc_charge_screen.action_item.set_enabled(lambda: "dc_charge" not in self._unsupported)
+
+    # Ford Radar Leads: the CAN FD front radar's own detections as lead tracks (opendbc radar_canfd.py). Read at car
+    # start, so changed offroad only
+    self._canfd_radar_leads = toggle_item(
+      lambda: tr("Ford Radar Leads"),
+      self._vehicle_note("canfd_radar", lambda: tr(
+        "Use the front radar's own detections as lead tracks instead of the camera's single object. openpilot still " +
+        "matches them to the driving model's lead, as on every radar car. CAN FD Fords. Where the radar's mounting " +
+        "isn't on record, the camera's object is used until a turn early in each drive confirms the radar's left and " +
+        "right. Off by default and still being road-tested. Applies the next time the car starts.")),
+      initial_state=self._safe_get_bool(self._params, "FordPrefCanFdRadarLeads"),
+      callback=lambda state: self._toggle_callback(state, "FordPrefCanFdRadarLeads"),
+      icon=bp_list_icon("radar"),
+      enabled=lambda: "canfd_radar" not in self._unsupported and ui_state.is_offroad(),
+    )
 
     # Lane line status color toggle (issue #109: option to keep lane lines grey instead of green when engaged)
     self._disable_lane_line_status_color = toggle_item(
@@ -565,6 +581,14 @@ class BluePilotLayout(Widget):
       callback=self._set_custom_sound_selection,
       selected_index=custom_sound_idx,
       icon=bp_list_icon("sound")
+    )
+
+    self._show_radar_tracks = toggle_item(
+      lambda: tr("Show Radar Tracks"),
+      lambda: tr("Mark additional radar returns with small rings. These may include roadside objects. Requires a source with multiple tracks."),
+      initial_state=self._safe_get_bool(self._params, "BPShowRadarTracks"),
+      callback=lambda state: self._toggle_callback(state, "BPShowRadarTracks"),
+      icon=bp_list_icon("radar"),
     )
 
     # Ford radar lead overlay toggle
@@ -919,11 +943,11 @@ class BluePilotLayout(Widget):
     )
     self._lateral_support_item.set_icon(bp_list_icon("steering_support"))
 
-    # BluePilot: Database Tuning, firmware control in the code (bluepilot_lateral params/manifest.py FordPrefFirmwareLateral),
-    # off by default. Read at car start; with it on and the module in the database, BluePilot's lateral tuning below is not
-    # used (grayed out). Alpha: the name is the library's
+    # BluePilot: Database Tuning, firmware control in the code (bluepilot_lateral params/manifest.py FordPrefFirmwareLateral);
+    # its name and default are the library's. Read at car start; with it on and the module in the database, BluePilot's
+    # lateral tuning below is not used (grayed out)
     self._firmware_lateral = toggle_item(
-      lambda: tr("Database Tuning (Alpha)"),
+      lambda: tr(setting_label("FordPrefFirmwareLateral")),
       lambda: self._firmware_lateral_description(),
       initial_state=self._safe_get_bool(self._params, "FordPrefFirmwareLateral"),
       callback=lambda state: self._toggle_callback(state, "FordPrefFirmwareLateral"),
@@ -961,11 +985,11 @@ class BluePilotLayout(Widget):
 
     # Regen coasting: gentle decel through regen like stock Ford ACC; read at car init
     self._regen_blend = toggle_item(
-      lambda: tr("Regen Coasting (Stock-Like Decel)"),
+      lambda: tr("Regen Coasting (Stock-Like Decel Experimental)"),
       self._vehicle_note("regen", lambda: tr("Slow with regen like stock Ford ACC; friction brakes only for firmer braking. Applies after a restart.")),
       initial_state=self._safe_get_bool(self._params, "BPLongRegenBlend"),
       callback=lambda state: self._toggle_callback(state, "BPLongRegenBlend"),
-      icon="chffr_wheel.png",
+      icon=bp_list_icon("power_flow"),
       enabled=lambda: "regen" not in self._unsupported,
     )
 
@@ -1048,16 +1072,6 @@ class BluePilotLayout(Widget):
       callback=self._report_fw_status
     )
 
-    # BluePilot: reset menu layout — collapses all sections, fixing overlap glitch without reboot.
-    self._reset_menu_btn = button_item(
-      lambda: tr("Reset Menu Layout"),
-      lambda: tr("RESET"),
-      lambda: tr("Collapse all sections to fix overlapping items. Use this if the menu looks broken."),
-      callback=lambda: self._scroller.show_event()
-    )
-    self._reset_menu_btn.set_icon(bp_list_icon("reset_layout"))
-    # End BluePilot
-
     # BluePilot: collapsible section groups — all start collapsed when the menu opens, and one is open
     # at a time (opening one closes the others and scrolls it to the top).
     sp_icons = "../../sunnypilot/selfdrive/assets/offroad/"
@@ -1122,12 +1136,13 @@ class BluePilotLayout(Widget):
 
     lateral_section = [lateral_header] + lateral_items + [angle_header] + angle_items + [curv_header] + curv_items
 
-    vehicle_section = _section(tr("Vehicle"), tr("Pinion yaw sensor, car GPS, dash brightness, DC charge screen, 12V battery"),
+    vehicle_section = _section(tr("Vehicle"), tr("Pinion yaw sensor, car GPS, dash brightness, DC charge screen, radar leads, 12V battery"),
                                sp_icons + "icon_vehicle.png", [
       self._steer_angle_curvature,
       self._car_gps,
       self._cabin_brightness,
       self._dc_charge_screen,
+      self._canfd_radar_leads,
       self._vbatt_pause_charging,
       self._fw_report_btn,
     ])
@@ -1140,7 +1155,6 @@ class BluePilotLayout(Widget):
         self._ui_debug_log,
         self._connect_backend_btn,
         self._restore_dongle_btn,
-        self._reset_menu_btn,
       ]) +
       vehicle_section +
       _section(tr("BlueCruise Emulation"), tr("Cluster display, blinker hold, one-tap lane changes"), bp_icon("cluster"), [
@@ -1190,6 +1204,7 @@ class BluePilotLayout(Widget):
         self._show_ford_radar_overlay,
         self._radar_overlay_size_btn,
         self._radar_overlay_style_btn,
+        self._show_radar_tracks,
         self._show_hybrid_battery_status,
         self._show_hybrid_power_flow,
         self._hybrid_gauge_size_btn,
@@ -1362,6 +1377,7 @@ class BluePilotLayout(Widget):
                                                       ("cluster", cluster_display_supported(ui_state.CP)),
                                                       ("blinker_hold", blinker_hold_supported(ui_state.CP)),
                                                       ("cabin_brightness", cabin_brightness_supported(ui_state.CP)),
+                                                      ("canfd_radar", canfd_radar_supported(ui_state.CP)),
                                                       ("dc_charge", dc_charge_supported(ui_state.CP))) if not supported}
 
     # Refresh toggles from params to mirror external changes (use fresh for params we just wrote)
