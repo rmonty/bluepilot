@@ -1,5 +1,6 @@
 """Help for controls whose schema or on-device panel supplies only a title. Device wording takes priority."""
 HELP = {
+  "BPSoftStop": "Eases braking over the last 12 mph of a stop when no car is close ahead. Harder braking is not reduced.",
   "BlinkerMinLateralControlSpeed": "Below this speed, a turn signal pauses steering assist when blinker pause is enabled.",
   "TorqueParamsOverrideLatAccelFactor": "Adjusts how steering torque translates into lateral acceleration in the torque controller.",
   "TorqueParamsOverrideFriction": "Adjusts how much extra steering torque compensates for friction.",
