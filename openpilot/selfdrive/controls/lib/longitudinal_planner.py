@@ -152,7 +152,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.output_a_target = np.clip(output_a_target, ACCEL_MIN, ACCEL_MAX)
     # BluePilot: Soft Stop (only ever less braking, never past the clip)
     if self.soft_stop is not None:
-      self.output_a_target = self.soft_stop.update(self.output_a_target, v_ego, self.mpc.source, sm['radarState'])
+      self.output_a_target = self.soft_stop.update(self.output_a_target, v_ego, self.mpc.source, sm['radarState'], output_a_target_mpc)
     # End BluePilot
 
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.output_a_target + a_prev) / 2.0

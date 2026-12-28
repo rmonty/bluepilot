@@ -4,6 +4,11 @@ from openpilot.common.realtime import DT_CTRL
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N
 from openpilot.common.pid import PIDController
 from openpilot.selfdrive.modeld.constants import ModelConstants
+# BluePilot: Soft Stop also delays the final hold ramp until the car is standing
+from openpilot.common.bluepilot import is_bluepilot
+if is_bluepilot():
+  from openpilot.bluepilot.selfdrive.controls.soft_stop_bp import SoftHold
+# End BluePilot
 
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
@@ -47,6 +52,7 @@ class LongControl:
     self.pid = PIDController(0.0, (CP.longitudinalTuning.kiBP, CP.longitudinalTuning.kiV),
                              rate=1 / DT_CTRL)
     self.last_output_accel = 0.0
+    self.soft_hold = SoftHold() if is_bluepilot() else None  # BluePilot: Soft Stop
 
   def reset(self):
     self.pid.reset()
@@ -59,13 +65,18 @@ class LongControl:
     self.long_control_state = long_control_state_trans(self.CP_SP, active, self.long_control_state,
                                                        should_stop, CS.brakePressed,
                                                        CS.cruiseState.standstill)
+    # BluePilot: Soft Stop holds the ramp while the car is still creeping
+    hold_waits = self.soft_hold is not None and self.soft_hold.waiting(
+      self.long_control_state == LongCtrlState.stopping, CS.vEgo, CS.standstill, self.last_output_accel)
+    # End BluePilot
+
     if self.long_control_state == LongCtrlState.off:
       self.reset()
       output_accel = 0.
 
     elif self.long_control_state == LongCtrlState.stopping:
       output_accel = self.last_output_accel
-      if output_accel > self.CP.stopAccel:
+      if output_accel > self.CP.stopAccel and not hold_waits:
         output_accel = min(output_accel, 0.0)
         # TODO: can we just go straight to stopAccel?
         output_accel -= 1.0 * DT_CTRL  # m/s^2/s while trying to stop
