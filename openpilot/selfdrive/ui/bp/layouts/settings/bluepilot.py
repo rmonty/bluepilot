@@ -116,6 +116,8 @@ class BluePilotLayout(Widget):
       ("BPLaneChangeCluster", self._lane_change_cluster),
       ("BPLaneChangeBlinkerHold", self._blinker_hold),
       ("BPLaneChangeOnTap", self._lane_change_on_tap),
+      ("BPLaneNudge", self._lane_nudge),
+      ("BPShowLaneShift", self._show_lane_shift),
       ("FordPrefSteerAngleCurvature", self._steer_angle_curvature),
       ("BPCarGps", self._car_gps),
       ("BPCabinBrightness", self._cabin_brightness),
@@ -137,6 +139,7 @@ class BluePilotLayout(Widget):
       ("BPHideOnroadBorder", self._hide_onroad_border),
       ("BPShowConfidenceBall", self._show_confidence_ball),
       ("BPShowBatteryTemp", self._show_battery_temp),
+      ("BPShowLiveDelayIndicator", self._show_live_delay),
       ("BPShowMadsBeam", self._show_mads_beam),
       ("BPAnimateSteeringWheel", self._animate_steering_wheel),
       ("BPShowWheelHand", self._show_wheel_hand),
@@ -218,6 +221,29 @@ class BluePilotLayout(Widget):
       initial_state=self._safe_get_bool(self._params, "BPLaneChangeOnTap"),
       callback=lambda state: self._toggle_callback(state, "BPLaneChangeOnTap"),
       icon=bp_list_icon("blindspot"),
+    )
+
+    # radard reads it at start
+    self._lane_nudge = toggle_item(
+      lambda: tr("Move Over for Trucks"),
+      self._vehicle_note("canfd_radar", lambda: tr("Above 45 mph, shift up to 40 cm toward the clear side of the lane " +
+                                                   "while passing a truck or other long vehicle in the next lane, like " +
+                                                  "BlueCruise; a car close to the line gets up to 20 cm. Needs Blendful. " +
+                                                   "Applies the next time the car starts.")),
+      initial_state=self._safe_get_bool(self._params, "BPLaneNudge"),
+      callback=lambda state: self._toggle_callback(state, "BPLaneNudge"),
+      icon=bp_list_icon("blindspot"),
+    )
+
+    # The panel under the wheel while Move Over for Trucks moves the car (onroad/lane_shift_bp.py); BP view follows it
+    self._show_lane_shift = toggle_item(
+      lambda: tr("Show Move Over on Screen"),
+      self._vehicle_note("canfd_radar", lambda: tr("While Move Over for Trucks moves the car in its lane, show which way " +
+                                                   "and how far under the steering wheel, with the truck or car it is " +
+                                                   "moving away from. Needs Move Over for Trucks.")),
+      initial_state=self._safe_get_bool(self._params, "BPShowLaneShift"),
+      callback=lambda state: self._toggle_callback(state, "BPShowLaneShift"),
+      icon=bp_list_icon("lane_offset"),
     )
 
     # Ford steering-angle curvature measurement (bad-yaw-sensor workaround). Init-time:
@@ -415,7 +441,7 @@ class BluePilotLayout(Widget):
     # Brake status toggle
     self._show_brake_status = toggle_item(
       lambda: tr("Show Brake Status"),
-      lambda: tr("Display speed setpoint in red when vehicle is braking."),
+      lambda: tr("Turn the speed red while the brake lights are on."),
       initial_state=self._safe_get_bool(self._params, "ShowBrakeStatus"),
       callback=lambda state: self._toggle_callback(state, "ShowBrakeStatus"),
       icon=bp_list_icon("brake")
@@ -444,6 +470,14 @@ class BluePilotLayout(Widget):
       lambda: tr("Show the HV battery temperature icon with the coolant heating or cooling arrow."),
       initial_state=self._safe_get_bool(self._params, "BPShowBatteryTemp"),
       callback=lambda state: self._toggle_callback(state, "BPShowBatteryTemp"),
+      icon="warning.png"
+    )
+
+    self._show_live_delay = toggle_item(
+      lambda: tr("Show Steering Delay Icon"),
+      lambda: tr("Show an icon while driving until the steering delay has been calculated."),
+      initial_state=self._safe_get_bool(self._params, "BPShowLiveDelayIndicator"),
+      callback=lambda state: self._toggle_callback(state, "BPShowLiveDelayIndicator"),
       icon="warning.png"
     )
 
@@ -1157,11 +1191,13 @@ class BluePilotLayout(Widget):
         self._restore_dongle_btn,
       ]) +
       vehicle_section +
-      _section(tr("BlueCruise Emulation"), tr("Cluster display, blinker hold, one-tap lane changes"), bp_icon("cluster"), [
+      _section(tr("BlueCruise Emulation"), tr("Cluster display, blinker hold, one-tap lane changes, move over for trucks"), bp_icon("cluster"), [
         self._show_hands_free_ui,
         self._lane_change_cluster,
         self._blinker_hold,
         self._lane_change_on_tap,
+        self._lane_nudge,
+        self._show_lane_shift,
       ]) +
       _section(tr("Audio"), tr("Engage and disengage sounds, alerts"), bp_icon("speaker"), [
         self._use_custom_sounds,
@@ -1197,6 +1233,7 @@ class BluePilotLayout(Widget):
         self._show_confidence_ball,
         self._show_mads_beam,
         self._show_battery_temp,
+        self._show_live_delay,
         self._animate_steering_wheel,
         self._show_wheel_hand,
         self._wheel_icon_style_btn,
@@ -1454,6 +1491,11 @@ class BluePilotLayout(Widget):
     # One-tap lane changes need the blinker held
     hold = fresh.get("BPLaneChangeBlinkerHold", self._safe_get_bool(ui_state.params, "BPLaneChangeBlinkerHold"))
     self._lane_change_on_tap.action_item.set_enabled(hold and "blinker_hold" not in self._unsupported)
+    # Move Over for Trucks moves Blendful's target in the lane, so it needs Blendful running (its note says so)
+    self._lane_nudge.action_item.set_enabled(self._blendful_locked and "canfd_radar" not in self._unsupported)
+    # Showing its move on the screen needs Move Over for Trucks on (its note says so)
+    nudge = fresh.get("BPLaneNudge", self._safe_get_bool(ui_state.params, "BPLaneNudge"))
+    self._show_lane_shift.action_item.set_enabled(nudge and "canfd_radar" not in self._unsupported)
     # Conditional on BlinkerPauseLaneChange
     self._blinker_min_speed.action_item.set_enabled(pause_lc)
     # Driving View: the scene picker needs the minimal view, and the rendered world's parts need the Rendered scene

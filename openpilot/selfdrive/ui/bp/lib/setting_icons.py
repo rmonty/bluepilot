@@ -22,6 +22,8 @@ _BP = {
   "BPLaneChangeCluster": "lane_change",
   "BPLaneChangeBlinkerHold": "turn",
   "BPLaneChangeOnTap": "blindspot",
+  "BPLaneNudge": "blindspot",  # Move Over for Trucks, as on the comma 3X
+  "BPShowLaneShift": "lane_offset",
   # Audio
   "BPUseCustomSounds": "speaker",
   "BPCustSoundsSelection": "sound",
@@ -31,6 +33,7 @@ _BP = {
   "BPLeadDepartingAlert": "radar",
   # Visuals
   "mici_complication": "gauge",
+  "BPComplicationEngagedOnly": "gauge",
   "FordPrefCanFdRadarLeads": "radar",
   "BPShowRadarTracks": "radar",
   "RainbowMode": "rainbow",
@@ -99,6 +102,7 @@ _BP = {
 # openpilot's own glyphs (selfdrive/assets/icons), as the 3X uses for the first two
 _STOCK = {
   "BPShowBatteryTemp": "icons/warning.png",
+  "BPShowLiveDelayIndicator": "icons/warning.png",
   "BPDMStylingChoice": "icons/monitoring.png",
   "BPViewWarningsOnly": "icons/warning.png",
 }

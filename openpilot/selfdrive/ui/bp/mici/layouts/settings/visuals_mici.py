@@ -42,8 +42,10 @@ class VisualsLayoutMici(NavScroller):
 
     self.show_lead_vehicle = BigMultiParamToggleBP(
       "Lower Right Display", "mici_complication",
-      ["off", "lead car speed", "speed", "lead car distance", "time to lead car"],
+      ["off", "lead car speed", "speed", "lead car distance", "time to lead car", "set speed"],
     )
+    self.complication_engaged_only = BigParamControlBP("Lower Right Only When Engaged", "BPComplicationEngagedOnly")
+    self.complication_engaged_only.set_enabled(lambda: self.show_lead_vehicle.value != "off")
     self.show_radar_tracks = BigParamControlBP("Show Radar Tracks", "BPShowRadarTracks")
     self.rainbow_mode = BigParamControlBP("Rainbow Mode", "RainbowMode")
     self._model_path_color = BigButtonBP(
@@ -76,6 +78,7 @@ class VisualsLayoutMici(NavScroller):
     self.blindspot_hatch = BigParamControlBP("Blindspot Lane Hatching", "BPBlindspotHatch")
     self.show_brake_status = BigParamControlBP("Show Brake Status", "ShowBrakeStatus")
     self.show_battery_temp = BigParamControlBP("Show Battery Temp", "BPShowBatteryTemp")
+    self.show_live_delay = BigParamControlBP("Show Steering Delay Icon", "BPShowLiveDelayIndicator")
     self.animate_steering_wheel = BigParamControlBP("Animate Steering Wheel", "BPAnimateSteeringWheel")
     self.show_wheel_hand = BigParamControlBP("Show Hand While You Steer", "BPShowWheelHand")
     ensure_steering_wheel_icon_style_initialized(Params(), SteeringWheelIconStyle.COMMA_4)
@@ -107,6 +110,7 @@ class VisualsLayoutMici(NavScroller):
 
     self._scroller.add_widgets([
       self.show_lead_vehicle,
+      self.complication_engaged_only,
       self.show_radar_tracks,
       self._model_path_color,
       self.rainbow_mode,
@@ -122,6 +126,7 @@ class VisualsLayoutMici(NavScroller):
       self.blindspot_hatch,
       self.show_brake_status,
       self.show_battery_temp,
+      self.show_live_delay,
       self.animate_steering_wheel,
       self.show_wheel_hand,
       self.wheel_icon_style,
@@ -134,6 +139,7 @@ class VisualsLayoutMici(NavScroller):
     ])
 
     self._refresh_toggles = (
+      ("BPComplicationEngagedOnly", self.complication_engaged_only),
       ("BPShowRadarTracks", self.show_radar_tracks),
       ("RainbowMode", self.rainbow_mode),
       ("mici_hide_onroad_fade", self.hide_fade),
@@ -147,6 +153,7 @@ class VisualsLayoutMici(NavScroller):
       ("BPBlindspotHatch", self.blindspot_hatch),
       ("ShowBrakeStatus", self.show_brake_status),
       ("BPShowBatteryTemp", self.show_battery_temp),
+      ("BPShowLiveDelayIndicator", self.show_live_delay),
       ("BPAnimateSteeringWheel", self.animate_steering_wheel),
       ("BPShowWheelHand", self.show_wheel_hand),
       ("FordPrefHybridPowerFlow", self.show_hybrid_power_flow),
