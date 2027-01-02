@@ -17,6 +17,11 @@ from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_resolve
 from openpilot.sunnypilot.selfdrive.controls.lib.stop_hold import StopHold
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
 from openpilot.sunnypilot.models.helpers import get_active_bundle
+# BluePilot: steadier speed limits (BPSteadySpeedLimit)
+from openpilot.common.bluepilot import is_bluepilot
+if is_bluepilot():
+  from openpilot.bluepilot.selfdrive.controls.speed_limit_bp import SpeedLimitAssistBP, SpeedLimitResolverBP
+# End BluePilot
 
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
@@ -38,6 +43,11 @@ class LongitudinalPlannerSP:
     self.scc = SmartCruiseControl()
     self.resolver = SpeedLimitResolver()
     self.sla = SpeedLimitAssist(CP, CP_SP)
+    # BluePilot: big limit rises have to last, and an unconfirmed assist keeps the limit
+    if is_bluepilot():
+      self.resolver = SpeedLimitResolverBP()
+      self.sla = SpeedLimitAssistBP(CP, CP_SP)
+    # End BluePilot
     self.generation = int(model_bundle.generation) if (model_bundle := get_active_bundle()) else None
     self.source = LongitudinalPlanSource.cruise
     self.e2e_alerts_helper = E2EAlertsHelper()

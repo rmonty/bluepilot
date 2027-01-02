@@ -395,6 +395,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"disable_downhill_comp_UI", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"BPLongRegenBlend", {PERSISTENT | BACKUP, BOOL, "0"}},  // BluePilot: regen coasting for op long (read at car init)
     {"BPSoftStop", {PERSISTENT | BACKUP, BOOL, "0"}},  // BluePilot: ease the last few mph of a stop (read each second)
+    {"BPSteadySpeedLimit", {PERSISTENT | BACKUP, BOOL, "0"}},  // BluePilot: big speed limit rises have to last; an unconfirmed Speed Limit Assist keeps the limit (read each second)
     {"BPCurveSpeedController", {PERSISTENT | BACKUP, BOOL, "0"}},  // BluePilot: StarPilot's learned curve speed may lower the cruise speed for curves (op long only, read each second)
     {"BPCurveSpeedControllerNoLead", {PERSISTENT | BACKUP, BOOL, "0"}},  // with it, only while no lead is tracked
     {"BPCurveComfortData", {PERSISTENT, BYTES}},  // its learned cornering comfort (JSON); an unreadable one is kept, and the controller stays inactive until it is cleared

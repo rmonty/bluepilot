@@ -207,7 +207,7 @@ class TestCompanionSettingsCatalog(unittest.TestCase):
 
   def test_curve_speed_hatching_and_alert_toggles_are_registered_not_raw(self):
     toggles = {"visuals": ["BPBlindspotHatch"],
-               "cruise": ["BPCurveSpeedController", "BPCurveSpeedControllerNoLead"],
+               "cruise": ["BPSteadySpeedLimit", "BPCurveSpeedController", "BPCurveSpeedControllerNoLead"],
                "device": ["BPLoudBlindspotAlert", "BPLoudBlindspotAlertWhenDisengaged",
                           "BPLoudBlindspotAlertMuteAtStandstill", "BPLeadDepartingAlert"]}
     for model in (cs.THREE_X, cs.FOUR):
@@ -221,6 +221,7 @@ class TestCompanionSettingsCatalog(unittest.TestCase):
             self.assertTrue(items[key].get("description"), key)
             self.assertNotIn(key, more, key)  # listed with its screen, not again as a raw More settings toggle
         _, cruise = items_of(catalog, "cruise")
+        self.assertTrue(cruise["BPSteadySpeedLimit"]["driving"])
         self.assertTrue(cruise["BPCurveSpeedController"]["driving"])
         self.assertTrue(cruise["BPCurveSpeedControllerNoLead"]["disabledReason"])  # needs the controller on
         self.assertNotIn("BPCurveComfortData", more)  # learned data, not a setting

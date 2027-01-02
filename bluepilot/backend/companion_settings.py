@@ -291,6 +291,11 @@ BP_ITEMS: tuple[tuple[str, str, str, tuple[dict, ...]], ...] = (
     _bp("BPLeadDepartingAlert", "toggle", "Lead departing alert",
         "Chime when the vehicle stopped ahead pulls away while you are still stopped in drive."),
   )),
+  ("cruise", "bp_speed_limit", "Speed limit", (
+    _bp("BPSteadySpeedLimit", "toggle", "Steadier speed limits",
+        "Ignores a jump of 20 mph or more in the car's speed limit until it has lasted 300 m. If you don't confirm " +
+        "Speed Limit Assist, it keeps following the limit until you press a cruise button."),
+  )),
   # The on-device Longitudinal Tuning section holds these; the learned data behind them (BPCurveComfortData) is internal
   ("cruise", "bp_curve_speed", "Curve speed", (
     _bp("BPCurveSpeedController", "toggle", "Curve speed controller",
